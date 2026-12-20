@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Last Lift • Guided replay</title>
+<link rel="stylesheet" href="style.css">
+<style>body{overflow:auto}main{width:min(100%,1280px);margin:auto}canvas{display:block;width:100%;height:auto;aspect-ratio:16/9}.strip{padding:1rem 1.4rem 1.5rem;border:1px solid #34515e;background:#0b2330}.strip p{min-height:3em}a{color:var(--aqua)}a:focus{outline:2px solid var(--gold)}#cursor{position:absolute;pointer-events:none;width:3%;transition:all .75s ease;filter:drop-shadow(0 2px 4px #0009)}@media(prefers-reduced-motion:reduce){#cursor{transition:none}}</style>
+</head><body><main><div style="position:relative">
+<canvas width="1600" height="900" id="movie" aria-label="Scripted visual recap of the six locks"></canvas>
+<svg id="cursor" viewBox="0 0 44 51" aria-hidden="true"><path d="M2 2 5 36 14 28 23 46 31 42 22 24 35 22Z" fill="#fff5de" stroke="#081d2a" stroke-width="3"/></svg></div>
+<div class="strip"><div class="spread"><div class="tag" id="num">Loading replay…</div><a href="index.html">Return to game</a></div>
+<p id="caption" aria-live="polite"></p>
+<div class="actions"><button id="prev" class="ghost">Previous</button><button id="run" class="primary">Play</button><button id="next" class="ghost">Next</button></div></div></main>
+<script>window.rooms=[]</script><script src="k4.js"></script><script src="k5.js"></script><script src="k6.js"></script><script src="film.js"></script><script src="tour.js"></script>
+<script>
+const el=id=>document.getElementById(id),ct=el('movie').getContext('2d');let n=0,timer,auto=false;
+const images=rooms.map((r,i)=>{const img=new Image();img.src='room'+i+'.webp';return img});
+function display(){
+ clearTimeout(timer);let f=tour[n],p=renderShift(ct,images,rooms,f,n);el('caption').textContent=f.voice;el('num').textContent='Scripted replay  /  '+(n+1)+' of '+tour.length;
+ el('cursor').style.left=p[0]/16+'%';el('cursor').style.top=p[1]/9+'%';
+ el('prev').disabled=n===0;el('next').disabled=n===tour.length-1;if(n===tour.length-1)auto=false;
+ el('run').textContent=auto?'Pause':n===tour.length-1?'Replay':'Play';if(auto)timer=setTimeout(()=>{n++;display()},Math.max(5500,f.voice.length*75))
+}
+Promise.all(images.map(t=>t.decode())).then(()=>{display();el('run').onclick=()=>{if(n===tour.length-1)n=0;auto=!auto;display()};el('next').onclick=()=>{n=Math.min(tour.length-1,n+1);display()};el('prev').onclick=()=>{n=Math.max(0,n-1);display()}}).catch(()=>el('num').textContent='Open replay.html from the extracted folder with all three room images.');
+</script></body></html>
