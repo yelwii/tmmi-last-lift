@@ -7,6 +7,30 @@ const read=()=>{try{const o=JSON.parse(localStorage.getItem(storageKey));return 
 let save=read(),s=save||fresh(),screen='title',over='',err='',selected=null,idx=0,guideTab=0,navBack='',sound=false,ac=null,offline=false;
 s.sources ||= [];
 const art=['room0.webp','room1.webp','room2.webp'];
+// Layers share the same room, even while the full-size file is unavailable.
+function paintRoomArt(){
+ const i=screen==='title'?0:s.room;
+ game.style.setProperty('--back',`url("${art[i]}"),var(--preview-${i},none)`);
+}
+// Keep the three images warm while the player solves the earlier locks.
+const roomImages=art.map((file,i)=>{
+ if(!window.Image||file.startsWith('data:'))return null;
+ const image=new window.Image();
+ let retries=0;
+ const retry=()=>{image.src=file+'?retry='+(++retries)};
+ image.onerror=()=>{
+  if(retries<2)setTimeout(retry,retries?3000:900);
+  else window.addEventListener('online',retry,{once:true});
+ };
+ image.onload=()=>{
+  if(!retries)return;
+  art[i]=image.getAttribute('src');
+  // A late response must not replace a different room or reset input/focus.
+  if(i===(screen==='title'?0:s.room))paintRoomArt();
+ };
+ image.src=file;
+ return image;
+});
 const esc=t=>String(t??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const two=n=>String(n).padStart(2,'0');
 const clock=()=>two(Math.floor(s.elapsed/60))+':'+two(s.elapsed%60);
@@ -95,7 +119,7 @@ function room(){
  const r=rooms[s.room],door=s.done===s.room*2+2;
  const target=door?r.label:locks[s.done].object;
  const point=(key,title,xy,mode,icon)=>`<button class="point ${mode}" style="left:${xy[0]}%;top:${xy[1]}%" data-a="${key}" aria-label="${title}"><i>${ic(icon)}</i><span class="${xy[0]>80?'left':xy[0]<23?'right':''}">${title}</span></button>`;
- return `<div class="land"><div class="scene" style="background-image:url('${art[s.room]}')">
+ return `<div class="land"><div class="scene" style="background-image:var(--back)">
  ${r.locks.map((l,j)=>{let n=s.room*2+j;return point('open:'+n,l.object,l.point,n===s.done?'now':n<s.done?'past':'later',n===s.done?'file':n<s.done?'check':'lock')}).join('')}
  ${point('door',r.label,r.door,door?'now':'later',door?'unlock':'lock')}</div></div>
  <div class="location">${tag('ROOM '+two(s.room+1)+' / 03    •    '+r.code)}<h2>${r.place}</h2></div>
@@ -223,7 +247,7 @@ function render(focus=''){
  const active=screen==='room',isTitle=screen==='title';
  const body=isTitle?title():active?room():screen==='handoff'?handoff():screen==='brief'?brief():screen==='bench'?bench():screen==='result'?report():test();
  game.className='view-'+screen;
- game.style.setProperty('--back','url("'+art[isTitle?0:s.room]+'")');
+ paintRoomArt();
  game.innerHTML=`<div class="surface" ${over?'inert':''}>${isTitle?'':hud()}${body}${offline?'<div class="warn">Saving unavailable. Keep this tab open.</div>':''}</div>${modal()}`;
  if(old&&focus&&game.querySelector('.work, .brief'))game.querySelector('.work, .brief').scrollTop=old;
  if(!focus&&!over){const heading=game.querySelector('h1, h2');if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true})}}
